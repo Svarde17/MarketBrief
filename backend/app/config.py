@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     google_client_id: str = ""
     google_client_secret: str = ""
-    google_redirect_uri: str = "http://127.0.0.1:8000/auth/google/callback"
+    google_redirect_uri: str = "http://localhost:5173/api/auth/google/callback"
     frontend_url: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(

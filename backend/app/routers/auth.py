@@ -145,7 +145,7 @@ def logout(response: Response) -> dict[str, str]:
 def _resolve_or_link_google_user(
     db: Session, google_sub: str, email: str
 ) -> User:
-    """Find by google_sub first; otherwise safely link an existing verified email."""
+    """Find by google_sub; reject unverified email merges to prevent pre-hijacking."""
     normalized_email = _normalize_email(email)
 
     user = db.scalar(select(User).where(User.google_sub == google_sub))
@@ -161,20 +161,10 @@ def _resolve_or_link_google_user(
         select(User).where(User.email == normalized_email)
     )
     if existing_by_email is not None:
-        if existing_by_email.google_sub is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Email is already linked to a different Google account.",
-            )
-        if not existing_by_email.is_active:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Account is disabled.",
-            )
-        existing_by_email.google_sub = google_sub
-        db.commit()
-        db.refresh(existing_by_email)
-        return existing_by_email
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists. Sign in with your password first.",
+        )
 
     user = User(
         email=normalized_email,
