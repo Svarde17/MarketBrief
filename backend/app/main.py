@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import auth
+from app.routers import auth, companies
 
 app = FastAPI(title="Market Brief API")
 
@@ -21,3 +21,4 @@ def health() -> dict[str, str]:
 
 
 app.include_router(auth.router)
+app.include_router(companies.router)

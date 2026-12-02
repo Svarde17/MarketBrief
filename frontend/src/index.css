@@ -646,3 +646,129 @@ a {
     display: none;
   }
 }
+
+/* ---------------- MODULE 2: COMPANY SEARCH & CLARIFICATION ---------------- */
+
+.search-wrap {
+  position: relative;
+  width: min(460px, 100%);
+}
+
+.search-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  background-color: var(--navy-surface);
+  color: var(--cream);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 10px;
+  padding: 11px 14px;
+  font-size: 0.92rem;
+}
+
+.search-input:focus {
+  border-color: var(--cream);
+  background-color: var(--navy-elevated);
+}
+
+.search-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  background-color: var(--navy-surface);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+}
+
+.search-option {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--cream);
+  border: none;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.search-option:hover,
+.search-option:focus-visible {
+  background-color: var(--navy-elevated);
+}
+
+.search-option-ticker {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--cream-muted);
+}
+
+.clarify-banner {
+  background-color: var(--navy-surface);
+  border: 1px solid var(--hairline-strong);
+  border-left: 3px solid var(--cream);
+  border-radius: 14px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.clarify-message {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.candidate-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.candidate-pill {
+  background-color: var(--navy-deep);
+  color: var(--cream);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 0.84rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.candidate-pill:hover {
+  background-color: var(--navy-elevated);
+  border-color: var(--cream);
+}
+
+.candidate-code {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--cream-muted);
+}
+
+.company-description {
+  margin: 0 0 18px;
+  color: var(--cream-muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
