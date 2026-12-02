@@ -1,7 +1,39 @@
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx
+
+_SUFFIX_CURRENCY: dict[str, str] = {
+    ".NS": "INR",
+    ".BO": "INR",
+    ".TO": "CAD",
+    ".V": "CAD",
+    ".L": "GBP",
+    ".HK": "HKD",
+    ".AX": "AUD",
+    ".T": "JPY",
+    ".PA": "EUR",
+    ".DE": "EUR",
+    ".AS": "EUR",
+    ".SW": "CHF",
+}
+
+_US_EXCHANGES = frozenset(
+    {"NASDAQ", "NYSE", "NMS", "NYQ", "NGM", "NCM", "ASE", "AMEX", "ARCA", "BATS", "PCX"}
+)
+
+
+def _infer_currency(quote: dict[str, Any], symbol: str, exchange: str) -> str:
+    explicit = quote.get("currency")
+    if isinstance(explicit, str) and explicit.strip():
+        return explicit.strip().upper()
+    upper_sym = symbol.upper()
+    for suffix, currency in _SUFFIX_CURRENCY.items():
+        if upper_sym.endswith(suffix):
+            return currency
+    if exchange.upper() in _US_EXCHANGES and "." not in upper_sym:
+        return "USD"
+    return "UNKNOWN"
 
 
 @dataclass(frozen=True)
@@ -10,7 +42,7 @@ class ExternalSymbolMatch:
     ticker: str
     exchange: str
     provider_symbol: str
-    currency: str = "USD"
+    currency: str = "UNKNOWN"
 
 
 class SymbolSearchProvider(Protocol):
@@ -57,13 +89,14 @@ class YahooSymbolSearchProvider:
             if not symbol or not name:
                 continue
             base_ticker = symbol.split(".", 1)[0].upper()
+            exch_str = str(exchange).upper()
             matches.append(
                 ExternalSymbolMatch(
                     name=name,
                     ticker=base_ticker,
-                    exchange=str(exchange).upper(),
+                    exchange=exch_str,
                     provider_symbol=symbol,
-                    currency="INR" if symbol.endswith((".NS", ".BO")) else "USD",
+                    currency=_infer_currency(quote, symbol, exch_str),
                 )
             )
             if len(matches) >= limit:

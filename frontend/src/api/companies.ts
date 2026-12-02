@@ -28,12 +28,15 @@ export interface ResolutionResponse {
 
 const API_BASE = "/api";
 
-export async function suggestCompanies(q: string): Promise<ResolvedListing[]> {
+export async function suggestCompanies(
+  q: string,
+  signal?: AbortSignal
+): Promise<ResolvedListing[]> {
   const trimmed = q.trim();
   if (!trimmed) return [];
   const res = await fetch(
     `${API_BASE}/companies/suggest?q=${encodeURIComponent(trimmed)}`,
-    { credentials: "include" }
+    { credentials: "include", signal }
   );
   if (!res.ok) {
     throw new Error(`Suggest failed (${res.status})`);

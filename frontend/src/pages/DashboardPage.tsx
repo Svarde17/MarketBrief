@@ -34,13 +34,23 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
       return;
     }
 
+    let active = true;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      suggestCompanies(trimmed)
-        .then((items) => setSuggestions(items))
-        .catch(() => setSuggestions([]));
+      suggestCompanies(trimmed, controller.signal)
+        .then((items) => {
+          if (active) setSuggestions(items);
+        })
+        .catch(() => {
+          if (active) setSuggestions([]);
+        });
     }, 220);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchQuery]);
 
   async function handleLogout() {
