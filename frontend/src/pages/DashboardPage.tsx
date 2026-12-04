@@ -34,6 +34,7 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
 
   const [question, setQuestion] = useState("");
   const chatInputRef = useRef<HTMLInputElement>(null);
+  const resolveRequestIdRef = useRef(0);
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
@@ -65,6 +66,7 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
     if (!selected?.listing_id) {
       setHistory(null);
       setHistoryError(null);
+      setHistoryLoading(false);
       return;
     }
 
@@ -113,23 +115,30 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
     const trimmed = searchQuery.trim();
     if (!trimmed) return;
 
+    const reqId = ++resolveRequestIdRef.current;
     setShowSuggestions(false);
     setSearchError(null);
     setResolving(true);
     try {
       const res = await resolveCompany(trimmed);
+      if (reqId !== resolveRequestIdRef.current) return;
       setResolution(res);
       if (res.status === "resolved" && res.match) {
         setSelected(res.match);
       }
     } catch (err) {
+      if (reqId !== resolveRequestIdRef.current) return;
       setSearchError(err instanceof Error ? err.message : "Lookup failed.");
     } finally {
-      setResolving(false);
+      if (reqId === resolveRequestIdRef.current) {
+        setResolving(false);
+      }
     }
   }
 
   function handleSelectListing(item: ResolvedListing) {
+    resolveRequestIdRef.current += 1;
+    setResolving(false);
     setSelected(item);
     setResolution(null);
     setSuggestions([]);
