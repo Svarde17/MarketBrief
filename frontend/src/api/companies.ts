@@ -94,3 +94,36 @@ export async function getListingHistory(
   }
   return (await res.json()) as HistoryResponse;
 }
+
+export interface QuoteResponse {
+  provider_symbol: string;
+  status: "ok" | "rate_limited" | "unavailable";
+  price: number | null;
+  currency: string | null;
+  as_of: string | null;
+  source: string;
+  is_delayed: boolean;
+  is_stale: boolean;
+  cache_hit: boolean;
+  message: string | null;
+}
+
+export async function getLatestQuote(
+  params: { listingId?: string | null; providerSymbol?: string | null },
+  signal?: AbortSignal
+): Promise<QuoteResponse> {
+  const qs = new URLSearchParams();
+  if (params.listingId) {
+    qs.set("listing_id", params.listingId);
+  } else if (params.providerSymbol) {
+    qs.set("provider_symbol", params.providerSymbol);
+  }
+  const res = await fetch(`${API_BASE}/companies/quote?${qs.toString()}`, {
+    credentials: "include",
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(`Quote failed (${res.status})`);
+  }
+  return (await res.json()) as QuoteResponse;
+}

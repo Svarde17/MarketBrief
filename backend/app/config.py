@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:5173/api/auth/google/callback"
     frontend_url: str = "http://localhost:5173"
+    redis_url: str = "redis://localhost:6379/0"
+    quote_cache_ttl_seconds: int = 60
 
     model_config = SettingsConfigDict(
         env_file=".env",

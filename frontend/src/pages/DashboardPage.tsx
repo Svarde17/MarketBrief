@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { logout, type User } from "../api/auth";
 import {
+  getLatestQuote,
   getListingHistory,
   resolveCompany,
   suggestCompanies,
   type HistoryResponse,
+  type QuoteResponse,
   type ResolutionResponse,
   type ResolvedListing,
 } from "../api/companies";
@@ -31,6 +33,9 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
   const [history, setHistory] = useState<HistoryResponse | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+
+  const [quote, setQuote] = useState<QuoteResponse | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
 
   const [question, setQuestion] = useState("");
   const chatInputRef = useRef<HTMLInputElement>(null);
@@ -96,6 +101,53 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
       controller.abort();
     };
   }, [selected, days]);
+
+  useEffect(() => {
+    if (!selected) {
+      setQuote(null);
+      setQuoteLoading(false);
+      return;
+    }
+
+    let active = true;
+    const controller = new AbortController();
+    setQuoteLoading(true);
+
+    getLatestQuote(
+      {
+        listingId: selected.listing_id,
+        providerSymbol: selected.listing_id ? null : selected.provider_symbol,
+      },
+      controller.signal
+    )
+      .then((q) => {
+        if (active) setQuote(q);
+      })
+      .catch((err) => {
+        if (active && err?.name !== "AbortError") {
+          setQuote({
+            provider_symbol: selected.provider_symbol,
+            status: "unavailable",
+            price: null,
+            currency: null,
+            as_of: null,
+            source: "yahoo_finance",
+            is_delayed: false,
+            is_stale: false,
+            cache_hit: false,
+            message: err instanceof Error ? err.message : "Quote unavailable.",
+          });
+        }
+      })
+      .finally(() => {
+        if (active) setQuoteLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [selected]);
 
   async function handleLogout() {
     setLogoutError(null);
@@ -352,20 +404,36 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
                 </p>
               </div>
               <div className="metric-card">
-                <p className="metric-label">Latest Close</p>
+                <p className="metric-label">Latest Quote</p>
                 <p className="metric-value">
-                  {historyLoading
+                  {quoteLoading
                     ? "..."
-                    : history?.latest_close !== null &&
-                        history?.latest_close !== undefined
-                      ? history.latest_close.toFixed(2)
-                      : "--.--"}
+                    : quote?.status === "ok" && quote.price !== null
+                      ? `${quote.price.toFixed(2)} ${quote.currency ?? ""}`
+                      : quote
+                        ? quote.status === "rate_limited"
+                          ? "Rate Limited"
+                          : "Unavailable"
+                        : "--.--"}
                 </p>
                 <p className="metric-sub">
-                  {history?.end_date
-                    ? `Local close (${history.end_date}) · Live quote in M4`
-                    : "Live quote in Module 4"}
+                  {quote?.status === "ok" && quote.as_of
+                    ? `As of ${new Date(quote.as_of).toLocaleString()} (${quote.source})`
+                    : quote?.message ?? "Select a company"}
                 </p>
+                {quote && quote.status === "ok" && (
+                  <div className="quote-badges">
+                    <span className="quote-tag">
+                      {quote.cache_hit ? "Cached" : "Fresh"}
+                    </span>
+                    {quote.is_delayed && (
+                      <span className="quote-tag is-warn">Delayed</span>
+                    )}
+                    {quote.is_stale && (
+                      <span className="quote-tag is-warn">Stale</span>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 

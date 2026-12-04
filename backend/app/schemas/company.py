@@ -52,3 +52,16 @@ class HistoryResponse(BaseModel):
     period_low: float | None = None
     latest_close: float | None = None
     points: list[PricePointResponse] = Field(default_factory=list)
+
+
+class QuoteResponse(BaseModel):
+    provider_symbol: str
+    status: Literal["ok", "rate_limited", "unavailable"]
+    price: float | None = None
+    currency: str | None = None
+    as_of: str | None = None
+    source: str
+    is_delayed: bool = False
+    is_stale: bool = False
+    cache_hit: bool = False
+    message: str | None = None
