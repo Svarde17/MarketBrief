@@ -772,3 +772,61 @@ a {
   font-size: 0.92rem;
   line-height: 1.55;
 }
+
+/* ---------------- MODULE 3: HISTORICAL CHART & RANGE CONTROLS ---------------- */
+
+.range-group {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.range-btn {
+  background-color: var(--navy-deep);
+  color: var(--cream-muted);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.range-btn.is-active {
+  background-color: var(--cream);
+  color: var(--navy-deep);
+  border-color: var(--cream);
+  font-weight: 700;
+}
+
+.chart-widget {
+  background-color: var(--navy-deep);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  padding: 14px 16px 10px;
+}
+
+.chart-tooltip-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--cream-muted);
+  margin-bottom: 6px;
+}
+
+.chart-tooltip-date {
+  color: var(--cream);
+  font-weight: 700;
+}
+
+.chart-tooltip-nums strong {
+  color: var(--cream);
+}
+
+.chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}

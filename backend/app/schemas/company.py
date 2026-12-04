@@ -27,3 +27,28 @@ class ResolutionResponse(BaseModel):
     message: str
     match: ResolvedListingResponse | None = None
     candidates: list[ResolvedListingResponse] = Field(default_factory=list)
+
+
+class PricePointResponse(BaseModel):
+    date: str
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: int
+
+
+class HistoryResponse(BaseModel):
+    listing_id: uuid.UUID
+    exchange: str
+    ticker: str
+    currency: str
+    has_local_history: bool
+    days_requested: int
+    start_date: str | None = None
+    end_date: str | None = None
+    return_pct: float | None = None
+    period_high: float | None = None
+    period_low: float | None = None
+    latest_close: float | None = None
+    points: list[PricePointResponse] = Field(default_factory=list)

@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { logout, type User } from "../api/auth";
 import {
+  getListingHistory,
   resolveCompany,
   suggestCompanies,
+  type HistoryResponse,
   type ResolutionResponse,
   type ResolvedListing,
 } from "../api/companies";
+import { PriceChart } from "../components/PriceChart";
 
 interface DashboardPageProps {
   user: User;
@@ -24,8 +27,14 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
   const [resolution, setResolution] = useState<ResolutionResponse | null>(null);
   const [selected, setSelected] = useState<ResolvedListing | null>(null);
 
+  const [days, setDays] = useState<30 | 90>(30);
+  const [history, setHistory] = useState<HistoryResponse | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
   const [question, setQuestion] = useState("");
   const chatInputRef = useRef<HTMLInputElement>(null);
+  const resolveRequestIdRef = useRef(0);
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
@@ -53,6 +62,41 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
     };
   }, [searchQuery]);
 
+  useEffect(() => {
+    if (!selected?.listing_id) {
+      setHistory(null);
+      setHistoryError(null);
+      setHistoryLoading(false);
+      return;
+    }
+
+    let active = true;
+    const controller = new AbortController();
+    setHistoryLoading(true);
+    setHistoryError(null);
+
+    getListingHistory(selected.listing_id, days, controller.signal)
+      .then((data) => {
+        if (active) setHistory(data);
+      })
+      .catch((err) => {
+        if (active && err?.name !== "AbortError") {
+          setHistoryError(
+            err instanceof Error ? err.message : "Could not load history."
+          );
+          setHistory(null);
+        }
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [selected, days]);
+
   async function handleLogout() {
     setLogoutError(null);
     setLoggingOut(true);
@@ -71,23 +115,30 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
     const trimmed = searchQuery.trim();
     if (!trimmed) return;
 
+    const reqId = ++resolveRequestIdRef.current;
     setShowSuggestions(false);
     setSearchError(null);
     setResolving(true);
     try {
       const res = await resolveCompany(trimmed);
+      if (reqId !== resolveRequestIdRef.current) return;
       setResolution(res);
       if (res.status === "resolved" && res.match) {
         setSelected(res.match);
       }
     } catch (err) {
+      if (reqId !== resolveRequestIdRef.current) return;
       setSearchError(err instanceof Error ? err.message : "Lookup failed.");
     } finally {
-      setResolving(false);
+      if (reqId === resolveRequestIdRef.current) {
+        setResolving(false);
+      }
     }
   }
 
   function handleSelectListing(item: ResolvedListing) {
+    resolveRequestIdRef.current += 1;
+    setResolving(false);
     setSelected(item);
     setResolution(null);
     setSuggestions([]);
@@ -115,6 +166,19 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
     }
     chatInputRef.current?.focus();
   }
+
+  const formattedReturn =
+    history?.return_pct !== null && history?.return_pct !== undefined
+      ? `${history.return_pct >= 0 ? "+" : ""}${history.return_pct.toFixed(2)}%`
+      : "--.--%";
+
+  const formattedHighLow =
+    history?.period_high !== null &&
+    history?.period_high !== undefined &&
+    history?.period_low !== null &&
+    history?.period_low !== undefined
+      ? `${history.period_high.toFixed(2)} / ${history.period_low.toFixed(2)}`
+      : "-- / --";
 
   return (
     <div className="app-shell">
@@ -175,7 +239,11 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
             </form>
 
             {showSuggestions && suggestions.length > 0 && (
-              <ul className="search-dropdown" role="listbox" aria-label="Company suggestions">
+              <ul
+                className="search-dropdown"
+                role="listbox"
+                aria-label="Company suggestions"
+              >
                 {suggestions.map((item) => (
                   <li key={`${item.exchange}-${item.ticker}`}>
                     <button
@@ -195,9 +263,9 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
           </div>
         </section>
 
-        {(logoutError || searchError) && (
+        {(logoutError || searchError || historyError) && (
           <div className="error-banner" role="alert">
-            {logoutError ?? searchError}
+            {logoutError ?? searchError ?? historyError}
           </div>
         )}
 
@@ -231,13 +299,29 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
                 <p className="section-tag">02 / HISTORICAL METRICS</p>
                 <h3 className="panel-heading">Performance Snapshot</h3>
               </div>
-              <span className="status-badge">
-                {selected
-                  ? selected.has_local_history
-                    ? "Local History + Quote"
-                    : "Quote Only (External)"
-                  : "Awaiting selection"}
-              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                {selected?.has_local_history && (
+                  <div className="range-group" role="group" aria-label="Date range">
+                    {([30, 90] as const).map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        className={`range-btn ${days === d ? "is-active" : ""}`}
+                        onClick={() => setDays(d)}
+                      >
+                        {d}D
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <span className="status-badge">
+                  {selected
+                    ? selected.has_local_history
+                      ? "Local History + Quote"
+                      : "Quote Only (External)"
+                    : "Awaiting selection"}
+                </span>
+              </div>
             </div>
 
             {selected && (
@@ -246,57 +330,83 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
 
             <div className="metrics-grid">
               <div className="metric-card">
-                <p className="metric-label">30-Day Return</p>
-                <p className="metric-value">--.--%</p>
+                <p className="metric-label">{days}-Day Return</p>
+                <p className="metric-value">
+                  {historyLoading ? "..." : formattedReturn}
+                </p>
                 <p className="metric-sub">
-                  {selected?.has_local_history
-                    ? "Chart connects in Module 3"
-                    : "No local history yet"}
+                  {history?.start_date && history?.end_date
+                    ? `${history.start_date} to ${history.end_date}`
+                    : selected?.has_local_history
+                      ? "PostgreSQL daily_prices"
+                      : "No local history"}
                 </p>
               </div>
               <div className="metric-card">
                 <p className="metric-label">Period High / Low</p>
-                <p className="metric-value">-- / --</p>
+                <p className="metric-value">
+                  {historyLoading ? "..." : formattedHighLow}
+                </p>
                 <p className="metric-sub">
-                  {selected ? `Currency: ${selected.currency}` : "30-day trading range"}
+                  {selected ? `Currency: ${selected.currency}` : "Trading range"}
                 </p>
               </div>
               <div className="metric-card">
-                <p className="metric-label">Latest Quote</p>
-                <p className="metric-value">--.--</p>
-                <p className="metric-sub">Live quote in Module 4</p>
+                <p className="metric-label">Latest Close</p>
+                <p className="metric-value">
+                  {historyLoading
+                    ? "..."
+                    : history?.latest_close !== null &&
+                        history?.latest_close !== undefined
+                      ? history.latest_close.toFixed(2)
+                      : "--.--"}
+                </p>
+                <p className="metric-sub">
+                  {history?.end_date
+                    ? `Local close (${history.end_date}) · Live quote in M4`
+                    : "Live quote in Module 4"}
+                </p>
               </div>
             </div>
 
-            <div className="chart-frame">
-              <svg
-                className="chart-bg-svg"
-                viewBox="0 0 600 200"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M0,150 Q90,120 160,135 T320,90 T470,105 T600,48"
-                  fill="none"
-                  stroke="#F6EFE2"
-                  strokeWidth="2"
-                />
-              </svg>
-              <div className="chart-empty-content">
-                <strong>
-                  {selected
-                    ? `${selected.name} — Price Trajectory`
-                    : "Historical Price Trajectory"}
-                </strong>
-                <span>
-                  {selected
-                    ? selected.has_local_history
-                      ? "Ready for Module 3 historical dataset import and interactive chart."
-                      : "External / quote-only listing: only latest quote will be shown when Module 4 connects."
-                    : "Search a company above to inspect its profile, exchange listing, and data availability."}
-                </span>
+            {historyLoading ? (
+              <div className="chart-frame">
+                <div className="chart-empty-content">
+                  <strong>Loading historical prices...</strong>
+                  <span>Querying PostgreSQL daily_prices index.</span>
+                </div>
               </div>
-            </div>
+            ) : history && history.points.length > 0 ? (
+              <PriceChart points={history.points} currency={history.currency} />
+            ) : (
+              <div className="chart-frame">
+                <svg
+                  className="chart-bg-svg"
+                  viewBox="0 0 600 200"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M0,150 Q90,120 160,135 T320,90 T470,105 T600,48"
+                    fill="none"
+                    stroke="#F6EFE2"
+                    strokeWidth="2"
+                  />
+                </svg>
+                <div className="chart-empty-content">
+                  <strong>
+                    {selected
+                      ? `${selected.name} — Price Trajectory`
+                      : "Historical Price Trajectory"}
+                  </strong>
+                  <span>
+                    {selected
+                      ? "Quote-only listing: no local historical bars stored. Live quote connects in Module 4."
+                      : "Search a company above to inspect its chart, return, and period high/low."}
+                  </span>
+                </div>
+              </div>
+            )}
           </section>
 
           <aside className="panel chat-panel" aria-label="Market Brief assistant">
