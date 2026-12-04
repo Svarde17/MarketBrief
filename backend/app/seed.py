@@ -137,7 +137,7 @@ SEED_CATALOG: tuple[SeedCompany, ...] = (
             SeedListing(
                 exchange="NSE",
                 ticker="TATAMOTORS",
-                provider_symbol="TATAMOTORS.NS",
+                provider_symbol="TMPV.NS",
                 currency="INR",
                 is_primary=True,
             ),

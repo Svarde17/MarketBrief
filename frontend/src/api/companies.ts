@@ -54,3 +54,43 @@ export async function resolveCompany(q: string): Promise<ResolutionResponse> {
   }
   return (await res.json()) as ResolutionResponse;
 }
+
+export interface PricePoint {
+  date: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface HistoryResponse {
+  listing_id: string;
+  exchange: string;
+  ticker: string;
+  currency: string;
+  has_local_history: boolean;
+  days_requested: number;
+  start_date: string | null;
+  end_date: string | null;
+  return_pct: number | null;
+  period_high: number | null;
+  period_low: number | null;
+  latest_close: number | null;
+  points: PricePoint[];
+}
+
+export async function getListingHistory(
+  listingId: string,
+  days = 30,
+  signal?: AbortSignal
+): Promise<HistoryResponse> {
+  const res = await fetch(
+    `${API_BASE}/companies/${encodeURIComponent(listingId)}/history?days=${days}`,
+    { credentials: "include", signal }
+  );
+  if (!res.ok) {
+    throw new Error(`History failed (${res.status})`);
+  }
+  return (await res.json()) as HistoryResponse;
+}
