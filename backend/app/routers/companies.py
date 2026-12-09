@@ -11,12 +11,21 @@ from app.models.company import Company, CompanyAlias, CompanyListing
 from app.schemas.company import (
     HistoryResponse,
     PricePointResponse,
+    QuoteResponse,
     ResolutionResponse,
     ResolvedListingResponse,
 )
 from app.services.analytics import get_listing_history
+from app.services.quote_cache import QuoteCacheService
+from app.services.quotes import YahooQuoteProvider
 from app.services.resolver import resolve_company
 from app.services.symbol_search import YahooSymbolSearchProvider
+
+_quote_cache_service = QuoteCacheService(provider=YahooQuoteProvider())
+
+
+def get_quote_service() -> QuoteCacheService:
+    return _quote_cache_service
 
 router = APIRouter(
     prefix="/companies",
@@ -128,4 +137,43 @@ def get_company_history(
             )
             for p in history.points
         ],
+    )
+
+
+@router.get("/quote", response_model=QuoteResponse)
+def get_company_quote(
+    listing_id: uuid.UUID | None = None,
+    provider_symbol: str | None = Query(default=None, max_length=64),
+    db: Session = Depends(get_db),
+    quote_service: QuoteCacheService = Depends(get_quote_service),
+) -> QuoteResponse:
+    symbol = provider_symbol.strip() if provider_symbol else ""
+    if listing_id is not None:
+        listing = db.scalar(
+            select(CompanyListing).where(CompanyListing.id == listing_id)
+        )
+        if listing is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Listing not found.",
+            )
+        symbol = listing.provider_symbol
+    elif not symbol:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Provide listing_id or provider_symbol.",
+        )
+
+    quote = quote_service.get_quote(symbol, listing_id=listing_id)
+    return QuoteResponse(
+        provider_symbol=quote.provider_symbol,
+        status=quote.status,
+        price=quote.price,
+        currency=quote.currency,
+        as_of=quote.as_of.isoformat() if quote.as_of else None,
+        source=quote.source,
+        is_delayed=quote.is_delayed,
+        is_stale=quote.is_stale,
+        cache_hit=quote.cache_hit,
+        message=quote.message,
     )

@@ -830,3 +830,28 @@ a {
   height: auto;
   display: block;
 }
+
+/* ---------------- MODULE 4: QUOTE BADGES ---------------- */
+
+.quote-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.quote-tag {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: var(--cream-muted);
+}
+
+.quote-tag.is-warn {
+  border-color: var(--coral);
+  color: var(--cream);
+}
