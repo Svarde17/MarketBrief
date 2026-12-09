@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { logout, type User } from "../api/auth";
 import {
+  getSessionMessages,
+  listChatSessions,
+  sendChatMessage,
+  type ChatMessage,
+} from "../api/chat";
+import {
   getLatestQuote,
   getListingHistory,
   resolveCompany,
@@ -38,8 +44,35 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
   const [quoteLoading, setQuoteLoading] = useState(false);
 
   const [question, setQuestion] = useState("");
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [chatSending, setChatSending] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
+  const chatEndRef = useRef<HTMLDivElement>(null);
   const resolveRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    listChatSessions()
+      .then((sessions) => {
+        if (!active || sessions.length === 0) return;
+        const latest = sessions[0];
+        setSessionId(latest.id);
+        return getSessionMessages(latest.id);
+      })
+      .then((msgs) => {
+        if (active && msgs) setMessages(msgs);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
@@ -210,13 +243,42 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
         "How has Tata done this month?",
       ];
 
-  function handleAskFocus(preset?: string) {
-    if (preset) {
-      setQuestion(preset);
-    } else if (!question.trim()) {
-      setQuestion(suggestedPrompts[0]);
+  async function submitChatText(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || chatSending) return;
+
+    setChatError(null);
+    const tempUserMsg: ChatMessage = {
+      id: `temp-${Date.now()}`,
+      session_id: sessionId ?? "",
+      role: "user",
+      content: trimmed,
+      citations: null,
+      created_at: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, tempUserMsg]);
+    setQuestion("");
+    setChatSending(true);
+
+    try {
+      const res = await sendChatMessage(trimmed, sessionId);
+      setSessionId(res.session.id);
+      setMessages((prev) => [...prev, res.reply]);
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : "Chat failed.");
+    } finally {
+      setChatSending(false);
     }
-    chatInputRef.current?.focus();
+  }
+
+  function handleAskClickOrSubmit(e?: FormEvent) {
+    e?.preventDefault();
+    if (!question.trim()) {
+      setQuestion(suggestedPrompts[0]);
+      chatInputRef.current?.focus();
+      return;
+    }
+    void submitChatText(question);
   }
 
   const formattedReturn =
@@ -484,30 +546,117 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
                   <p className="section-tag">03 / AI ASSISTANT</p>
                   <h3 className="panel-heading">Market Brief Chat</h3>
                 </div>
-                <span className="status-badge">MCP Ready</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  {messages.length > 0 && (
+                    <button
+                      type="button"
+                      className="new-chat-btn"
+                      onClick={() => {
+                        setSessionId(null);
+                        setMessages([]);
+                        setChatError(null);
+                      }}
+                    >
+                      New chat
+                    </button>
+                  )}
+                  <span className="status-badge">MCP Ready</span>
+                </div>
               </div>
 
-              <div className="chat-prompts">
-                {suggestedPrompts.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    className="prompt-chip"
-                    onClick={() => handleAskFocus(prompt)}
-                  >
-                    {prompt}
-                  </button>
-                ))}
-              </div>
+              {chatError && (
+                <div className="error-banner" role="alert" style={{ marginBottom: 12 }}>
+                  {chatError}
+                </div>
+              )}
+
+              {messages.length === 0 ? (
+                <div className="chat-prompts">
+                  {suggestedPrompts.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      className="prompt-chip"
+                      onClick={() => void submitChatText(prompt)}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="chat-messages">
+                  {messages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`chat-bubble ${
+                        msg.role === "user" ? "is-user" : "is-assistant"
+                      }`}
+                    >
+                      <div className="chat-role">{msg.role}</div>
+                      <div>{msg.content}</div>
+
+                      {msg.citations?.clarification_required &&
+                        msg.citations.candidates &&
+                        msg.citations.candidates.length > 0 && (
+                          <div className="candidate-list" style={{ marginTop: 10 }}>
+                            {msg.citations.candidates.map((cand) => (
+                              <button
+                                key={`${cand.exchange}-${cand.ticker}-${cand.provider_symbol}`}
+                                type="button"
+                                className="candidate-pill"
+                                disabled={chatSending}
+                                onClick={() =>
+                                  void submitChatText(
+                                    `${cand.exchange}:${cand.ticker}`
+                                  )
+                                }
+                              >
+                                <span>{cand.name}</span>
+                                <span className="candidate-code">
+                                  {cand.exchange}:{cand.ticker}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                      {msg.role === "assistant" && msg.citations && (
+                        <div className="chat-citations">
+                          {msg.citations.company_source && (
+                            <span className="citation-chip">
+                              src: {msg.citations.company_source}
+                            </span>
+                          )}
+                          {msg.citations.history?.start_date && (
+                            <span className="citation-chip">
+                              range: {msg.citations.history.start_date}..
+                              {msg.citations.history.end_date}
+                            </span>
+                          )}
+                          {msg.citations.quote?.as_of && (
+                            <span className="citation-chip">
+                              quote: {new Date(msg.citations.quote.as_of).toLocaleString()}
+                            </span>
+                          )}
+                          {msg.citations.tool_trace &&
+                            msg.citations.tool_trace.length > 0 && (
+                              <span className="citation-chip">
+                                mcp:{" "}
+                                {msg.citations.tool_trace
+                                  .map((t) => t.tool)
+                                  .join(" -> ")}
+                              </span>
+                            )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  <div ref={chatEndRef} />
+                </div>
+              )}
             </div>
 
-            <form
-              className="chat-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleAskFocus();
-              }}
-            >
+            <form className="chat-form" onSubmit={handleAskClickOrSubmit}>
               <input
                 ref={chatInputRef}
                 className="chat-input"
@@ -520,9 +669,9 @@ export function DashboardPage({ user, onLoggedOut }: DashboardPageProps) {
               <button
                 type="submit"
                 className="btn-ask-coral"
-                onClick={() => handleAskFocus()}
+                disabled={chatSending}
               >
-                Ask Market Brief
+                {chatSending ? "Querying MCP..." : "Ask Market Brief"}
               </button>
             </form>
           </aside>
