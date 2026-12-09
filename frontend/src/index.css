@@ -855,3 +855,79 @@ a {
   border-color: var(--coral);
   color: var(--cream);
 }
+
+/* ---------------- MODULE 5: CHAT HISTORY & CITATIONS ---------------- */
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.chat-bubble {
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.chat-bubble.is-user {
+  align-self: flex-end;
+  max-width: 88%;
+  background-color: var(--navy-elevated);
+  border: 1px solid var(--hairline-strong);
+}
+
+.chat-bubble.is-assistant {
+  align-self: stretch;
+  background-color: var(--navy-deep);
+  border: 1px solid var(--hairline);
+}
+
+.chat-role {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--cream-muted);
+  margin-bottom: 4px;
+}
+
+.chat-citations {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.citation-chip {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--cream-muted);
+  background-color: var(--navy-surface);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+
+.new-chat-btn {
+  background: transparent;
+  color: var(--cream-muted);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.new-chat-btn:hover {
+  color: var(--cream);
+  border-color: var(--cream);
+}

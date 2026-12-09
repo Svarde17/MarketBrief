@@ -11,3 +11,4 @@ pyjwt
 httpx
 cryptography
 redis
+mcp
